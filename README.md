@@ -1,242 +1,291 @@
-# GitHub Automation CLI v1.0
+# GitHub Automation CLI
 
-A powerful command-line tool for managing 10+ GitHub repositories with real GitHub API integration.
+A production-ready CLI tool for managing multiple GitHub repositories. Batch operations, health monitoring, issue tracking, and automated workflows.
 
 ## Features
 
-- 📋 **List Repositories** - View all repos with metadata, pagination support for 100+
-- 🔄 **Sync Repositories** - Detect and push local repos to GitHub
-- 📊 **Health Dashboard** - Aggregate metrics, find stale repos, generate reports
-- 🐛 **Issue Tracking** - View open issues across all repositories
-- ⭐ **Batch Operations** - Star/unstar multiple repos at once
-- 🚀 **Push All** - Batch push multiple local repositories
+- **Multi-repo operations**: Clone, push, and sync across 10+ repositories
+- **Batch PR creation**: Create pull requests across multiple repositories at once
+- **Health dashboard**: Track repository staleness, README status, open issues
+- **Cross-repo issue management**: Create, search, and close issues in bulk
+- **YAML configuration**: Define repository lists in config files
+- **Real GitHub API**: Full integration with GitHub REST API v3
 
 ## Installation
 
 ```bash
-# Clone and navigate to the project
-cd github-automation
-
 # Install dependencies
 pip install -r requirements.txt
 
-# Set up your GitHub token
-export GITHUB_TOKEN='your_github_token_here'
+# Set your GitHub token
+export GITHUB_TOKEN='your_token_here'
+
+# Make CLI executable
+chmod +x cli.py
 ```
 
-### Getting a GitHub Token
+Get your GitHub token at: https://github.com/settings/tokens
 
-1. Go to GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)
-2. Click "Generate new token (classic)"
-3. Select scopes: `repo`, `read:user`, `user:email`
-4. Copy the token and set it as `GITHUB_TOKEN`
+Required scopes: `repo`, `read:user`, `read:org`
 
-## Usage
-
-### List Repositories
+## Quick Start
 
 ```bash
-# List all repos for the authenticated user
-python cli.py list
+# Initialize a config file
+./cli.py init-config gh-auto-config.yaml
+# Edit the file with your repos
 
-# List repos for a specific user
-python cli.py list --user octocat
+# List your repositories
+./cli.py list --user wino65
 
-# List with JSON output
-python cli.py list --output json
+# Clone multiple repos
+./cli.py clone --user wino65 --dest ~/projects
 
-# Show only names
-python cli.py list --output name
+# Check health of all repos
+./cli.py health --config gh-auto-config.yaml
 
-# Limit to top 10
-python cli.py list --limit 10
+# Push all local changes
+./cli.py push ~/projects --dry-run  # Preview first
+./cli.py push ~/projects            # Actually push
+
+# Create PRs across repos
+./cli.py pr --create --title "Update dependencies" --head deps-update --config gh-auto-config.yaml
 ```
 
-### Sync Repositories
+## Configuration File
+
+Create a YAML config file to manage your repositories:
+
+```yaml
+# GitHub Automation Config
+default_owner: wino65     # Default GitHub username
+
+repositories:
+  # Simple format (uses default_owner)
+  - repo-name-1
+  - repo-name-2
+  
+  # Full format
+  - owner: wino65
+    name: my-project
+    
+  # External repos
+  - owner: microsoft
+    name: vscode
+
+# Health check settings
+health:
+  stale_days: 30          # Consider repos stale after 30 days
+  readme_days: 90       # Consider README outdated after 90 days
+
+# Auto-sync settings
+sync:
+  auto_push: false
+  sync_readme: true
+```
+
+## Commands
+
+### Repository Operations
 
 ```bash
-# Scan a directory for local git repos
-python cli.py sync ~/projects
+# List repositories
+./cli.py list --user wino65 --limit 20 --sort updated
+./cli.py list --format json  # Output as JSON
+./cli.py list --format name  # Just repo names
 
-# Specify search depth
-python cli.py sync ~/projects --depth 2
+# Clone repositories
+./cli.py clone --user wino65 --dest ~/projects
+./cli.py clone --config repos.yaml --branch main
 
-# Dry run (show what would happen)
-python cli.py sync ~/projects --dry-run
+# Check repository status
+./cli.py status --local ~/projects
+./cli.py status --user wino65
 
-# Output as JSON
-python cli.py sync ~/projects --output json
+# Push local changes
+./cli.py push ~/projects --dry-run
+./cli.py push ~/projects/repos/* --branch main
+```
+
+### Pull Requests
+
+```bash
+# List PRs across repos
+./cli.py pr --list --config gh-auto-config.yaml
+./cli.py pr --list --state closed
+
+# Create PRs across multiple repos
+./cli.py pr --create --title "Bug fix" --head fix-branch --base main --config repos.yaml
+./cli.py pr --create --title "Draft PR" --draft --body "Work in progress" --config repos.yaml
 ```
 
 ### Health Dashboard
 
 ```bash
-# Generate health report
-python cli.py health
+# Generate health report (markdown)
+./cli.py health --config gh-auto-config.yaml
+./cli.py health --user wino65 --stale-days 30 --readme-days 90
 
-# Check for repos stale more than 60 days
-python cli.py health --stale-days 60
+# JSON output
+./cli.py health --user wino65 --format json
 
-# Save report to file
-python cli.py health --output report.md
-
-# JSON format for programmatic use
-python cli.py health --format json --output report.json
+# Save to file
+./cli.py health --config repos.yaml --output health-report.md
 ```
 
-### Issue Tracking
+The health report includes:
+- Stale repositories (no commits in N days)
+- Repositories without README files
+- Outdated README files (not updated in N days)
+- Open issues summary
+- Repository metrics
+
+### Issue Management
 
 ```bash
-# Show open issues across all repos
-python cli.py issues
+# Show open issues
+./cli.py issues --config gh-auto-config.yaml
 
-# For a specific user
-python cli.py issues --user octocat
+# Create issue across repos
+./cli.py issues --create --title "Update CI config" --labels "chore" --config repos.yaml
 
-# Include closed issues
-python cli.py issues --state all
+# Search for issues
+./cli.py issues --search "bug" --config repos.yaml
+./cli.py issues --search "TODO" --search-in both
+
+# Issue statistics
+./cli.py issues --stats --config repos.yaml
+
+# Close issue
+./cli.py issues --close --issue 42 --repo wino65/myrepo
+
+# Generate issue report
+./cli.py issues --report --include-closed --output issues.md --config repos.yaml
 ```
 
-### Push Multiple Repositories
+### README Sync
 
 ```bash
-# Push specific repos
-python cli.py push-all ./my-project ./another-project
-
-# Push with custom branch
-python cli.py push-all ./my-project --branch develop
-
-# Push all repos in a directory
-python cli.py push-all ~/projects/
-
-# Dry run
-python cli.py push-all ~/projects/ --dry-run
+# Sync README template to all repos
+./cli.py sync-readme template.md --local ~/projects
+./cli.py sync-readme template.md --config repos.yaml --vars "VERSION=1.0" "YEAR=2026"
 ```
 
-### Batch Star/Unstar
+Template supports variables: `{{REPO_NAME}}`, `{{REPO_PATH}}`, and custom vars.
+
+### Miscellaneous
 
 ```bash
 # Star repositories
-python cli.py star owner/repo1 owner/repo2
+./cli.py star wino65/repo1 wino65/repo2
+./cli.py star wino65/repo1 --unstar
 
-# Star multiple at once
-python cli.py star facebook/react vuejs/vue angular/angular
+# Check API rate limit
+./cli.py rate-limit
 
-# Unstar repositories
-python cli.py star owner/repo --unstar
+# Initialize config
+./cli.py init-config my-config.yaml
 ```
 
-### Check Rate Limit
+## Repository Selection
 
-```bash
-# View remaining API quota
-python cli.py rate-limit
-```
+Most commands accept repositories via:
 
-## File Structure
+1. **Config file** (recommended for batch operations):
+   ```bash
+   ./cli.py health --config gh-auto-config.yaml
+   ```
 
-```
-github-automation/
-├── cli.py                 # Main entry point - unified CLI
-├── gh_manager.py          # GitHub API wrapper (core operations)
-├── sync_repos.py          # Repository synchronization logic
-├── health_dashboard.py    # Metrics aggregation and reports
-├── config.py              # Settings and authentication
-├── requirements.txt       # Python dependencies
-└── README.md              # This file
-```
+2. **GitHub username** (fetches all repos):
+   ```bash
+   ./cli.py list --user wino65
+   ```
+
+3. **Explicit repo list**:
+   ```bash
+   ./cli.py issues --repos wino65/repo1 wino65/repo2
+   ```
+
+4. **Local path** (scan for git repos):
+   ```bash
+   ./cli.py status --local ~/projects
+   ```
 
 ## Python API
 
-You can also use the modules directly in your Python code:
+You can also use the modules directly in Python:
 
 ```python
 from gh_manager import GitHubManager
 from health_dashboard import HealthDashboard
+from issue_tracker import IssueTracker
+from sync_repos import RepoSync
 
-# Initialize manager
+# Initialize with token from env
 gh = GitHubManager()
 
-# List all repos
-success, repos = gh.list_user_repos()
-for repo in repos:
-    print(f"{repo['full_name']}: ⭐ {repo['stargazers_count']}")
+# List repos
+success, repos = gh.list_user_repos('wino65')
 
-# Generate health report
+# Get health metrics
 health = HealthDashboard(gh)
-report = health.generate_health_report()
-print(report)
+stale = health.find_stale_repos([('wino65', 'repo1')], days_threshold=30)
+
+# Manage issues
+tracker = IssueTracker(gh)
+tracker.create_issue('wino65', 'repo1', 'Title', 'Body', labels=['bug'])
+
+# Sync repos
+sync = RepoSync(gh)
+sync.push_repo('/path/to/repo')
 ```
 
-## Environment Variables
+## Files
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `GITHUB_TOKEN` | Yes | GitHub personal access token |
+| Module | Purpose |
+|--------|---------|
+| `cli.py` | Unified command-line interface (argparse) |
+| `gh_manager.py` | GitHub API wrapper for multi-repo operations |
+| `sync_repos.py` | Clone, push, PR creation, README sync |
+| `health_dashboard.py` | Repository health metrics and reports |
+| `issue_tracker.py` | Cross-repository issue management |
+| `config.py` | Configuration and authentication |
+
+## Health Scoring
+
+The health dashboard calculates:
+
+- **Staleness**: Days since last commit
+- **Activity score**: Based on recent commits and issues
+- **Documentation health**: README presence and freshness
+- **Issue burden**: Open issue count per repo
+
+```python
+# Health thresholds (configurable)
+stale_days: int = 30    # Days without commit = stale
+readme_days: int = 90  # Days since README update = outdated
+```
 
 ## Error Handling
 
-The CLI provides clear error messages:
-- Missing token → Instructions on how to set it
-- API errors → HTTP status and message
-- Network errors → Connection details
+The CLI provides meaningful error messages:
+
+- Missing `GITHUB_TOKEN` environment variable
+- Repository not found (404)
+- Rate limiting (shows reset time)
+- Authentication failures
+- Network errors
 
 ## Rate Limiting
 
 GitHub API has rate limits:
-- **Authenticated**: 5,000 requests/hour
-- **Unauthenticated**: 60 requests/hour
+- Authenticated: 5,000 requests/hour
+- Unauthenticated: 60 requests/hour
 
-Use `python cli.py rate-limit` to check your current quota.
+Check your status: `./cli.py rate-limit`
 
-## Examples
-
-### Daily Workflow
-
-```bash
-# Check status of all local projects
-python cli.py sync ~/projects
-
-# Generate health report for your GitHub account
-python cli.py health --output ~/reports/daily-health.md
-
-# Push any pending changes
-python cli.py push-all ~/projects/
-```
-
-### Repository Audit
-
-```bash
-# Find stale repositories (no commits in 90 days)
-python cli.py health --stale-days 90 --output audit.md
-
-# Find repos missing README
-python cli.py health --format json | jq '.no_readme'
-```
+The CLI automatically handles pagination for large repo lists.
 
 ## License
 
-MIT License - feel free to use and modify.
-
-## Troubleshooting
-
-### Token Issues
-If you see "GITHUB_TOKEN environment variable is required", make sure:
-1. The token is set: `echo $GITHUB_TOKEN`
-2. It's exported in your shell: `export GITHUB_TOKEN=...`
-3. The token has the required scopes
-
-### SSH vs HTTPS
-For pushing repos, ensure you have SSH keys set up:
-```bash
-ssh -T git@github.com
-```
-
-Or use HTTPS with a credential helper.
-
-## Contributing
-
-This is a standalone CLI tool. Extend it by:
-- Adding new commands to `cli.py`
-- Extending `GitHubManager` for new API endpoints
-- Enhancing `HealthDashboard` with new metrics
+MIT

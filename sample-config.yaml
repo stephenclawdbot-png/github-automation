@@ -1,0 +1,38 @@
+# GitHub Automation CLI Configuration
+# Copy this file and customize for your repositories
+
+# Your default GitHub username
+default_owner: wino65
+
+# Repositories to manage
+repositories:
+  # Your repositories (uses default_owner)
+  - repo1
+  - repo2
+  - awesome-project
+  
+  # External repositories
+  - owner: microsoft
+    name: vscode
+  - owner: facebook
+    name: react
+  - owner: torvalds
+    name: linux
+
+# Health check settings
+health:
+  stale_days: 30          # Repos without commits for 30 days are stale
+  readme_days: 90         # README not updated in 90 days is outdated
+
+# Auto-sync settings
+sync:
+  auto_push: false        # Set to true for automatic pushing
+  sync_readme: true       # Sync READMEs across repos
+  skip_forks: false       # Include/exclude forked repos in operations
+
+# Issue management defaults
+issues:
+  default_labels:
+    - bug
+    - enhancement
+  auto_close_stale: false

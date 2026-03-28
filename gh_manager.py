@@ -29,8 +29,12 @@ class GitHubManager:
         try:
             if method == "GET":
                 response = self.session.get(url, params=params, timeout=30)
+            elif method == "POST":
+                response = self.session.post(url, json=data, timeout=30)
             elif method == "PUT":
                 response = self.session.put(url, json=data, timeout=30)
+            elif method == "PATCH":
+                response = self.session.patch(url, json=data, timeout=30)
             elif method == "DELETE":
                 response = self.session.delete(url, timeout=30)
             else:
@@ -43,16 +47,22 @@ class GitHubManager:
             if response.status_code == 204:  # No content (e.g., for DELETE)
                 return True, None
             
-            if response.status_code in [200, 201]:
+            if response.status_code in [200, 201, 202]:
                 return True, response.json()
             elif response.status_code == 404:
                 return False, {"error": "Not found", "status": 404}
+            elif response.status_code == 401:
+                return False, {"error": "Unauthorized - check your GITHUB_TOKEN", "status": 401}
+            elif response.status_code == 403:
+                return False, {"error": "Forbidden - rate limit or permissions", "status": 403}
             else:
                 return False, {
                     "error": response.text,
                     "status": response.status_code
                 }
                 
+        except requests.exceptions.Timeout:
+            return False, {"error": "Request timed out"}
         except requests.exceptions.RequestException as e:
             return False, {"error": str(e)}
     
@@ -197,6 +207,10 @@ class GitHubManager:
                 break
             
             page += 1
+            
+            # Safety limit
+            if page > 100:
+                break
         
         return True, issues
     
@@ -283,5 +297,5 @@ class GitHubManager:
         return self._make_request("/rate_limit")
     
     def get_readme_content(self, owner: str, repo: str) -> Tuple[bool, Any]:
-        """Get the README content for a repository."""
+        """Get the README metadata for a repository."""
         return self._make_request(f"/repos/{owner}/{repo}/readme")
